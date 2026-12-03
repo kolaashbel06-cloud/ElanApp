@@ -2,6 +2,7 @@
   "expo": {
     "name": "Élan",
     "slug": "elan-app",
+    "scheme": "elanapp",
     "icon": "./icon.png",
     "version": "1.0.0",
     "android": {
