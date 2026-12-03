@@ -6,11 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 
 export const ProfileScreen = ({ navigation }: any) => {
-  const { username, avatarUrl } = useStore();
+  const { username, avatarUrl, reset } = useStore();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    navigation.replace('Login');
+    reset();
   };
 
   return (
