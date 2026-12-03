@@ -1,15 +1,38 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, Platform, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, Platform, TouchableOpacity, Modal, TextInput, Alert, KeyboardAvoidingView } from 'react-native';
 import { useStore } from '../store/useStore';
 import { HabitCard } from '../components/HabitCard';
 import { AdBanner } from '../components/AdBanner';
-import { COLORS, TYPOGRAPHY } from '../theme';
+import { COLORS, GRADIENTS, TYPOGRAPHY } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { supabase } from '../lib/supabase';
 
 export const HomeScreen = ({ navigation }: any) => {
-  const { habits, toggleHabit } = useStore();
+  const { habits, toggleHabit, addHabit, fetchData } = useStore();
+  const [modalVisible, setModalVisible] = useState(false);
+  const [newHabitTitle, setNewHabitTitle] = useState('');
+  const [userId, setUserId] = useState<string | null>(null);
+  
   const today = new Date().toISOString().split('T')[0];
-  const progress = habits.filter(h => h.completedDates.includes(today)).length;
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        setUserId(user.id);
+        fetchData(user.id);
+      }
+    });
+  }, []);
+
+  const handleAddHabit = async () => {
+    if (newHabitTitle.trim() === '' || !userId) return;
+    await addHabit(userId, newHabitTitle.trim());
+    setNewHabitTitle('');
+    setModalVisible(false);
+  };
+
+  const progress = habits.filter(h => h.completed_dates.includes(today)).length;
   const total = habits.length;
 
   return (
@@ -20,7 +43,7 @@ export const HomeScreen = ({ navigation }: any) => {
             <Text style={styles.greeting}>Bonjour,</Text>
             <Text style={styles.title}>Prêt pour votre Glow Up ?</Text>
           </View>
-          <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+          <TouchableOpacity onPress={() => navigation.navigate('Profil')}>
              <Ionicons name="person-circle-outline" size={40} color={COLORS.primary} />
           </TouchableOpacity>
         </View>
@@ -29,23 +52,57 @@ export const HomeScreen = ({ navigation }: any) => {
           <Text style={styles.progressText}>Progression du jour</Text>
           <Text style={styles.progressNumber}>{progress} <Text style={styles.progressTotal}>/ {total}</Text></Text>
           <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${(progress / (total || 1)) * 100}%` }]} />
+            <View style={[styles.progressBarFill, { width: `${total === 0 ? 0 : (progress / total) * 100}%` }]} />
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>Vos habitudes</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Vos habitudes</Text>
+          <TouchableOpacity onPress={() => setModalVisible(true)} style={styles.addButton}>
+            <Ionicons name="add" size={24} color={COLORS.background} />
+          </TouchableOpacity>
+        </View>
         
+        {habits.length === 0 && <Text style={styles.emptyText}>Aucune habitude. Ajoutez-en une !</Text>}
+
         {habits.map((habit) => (
           <HabitCard 
             key={habit.id} 
             title={habit.title} 
-            isCompleted={habit.completedDates.includes(today)}
+            isCompleted={habit.completed_dates.includes(today)}
             onToggle={() => toggleHabit(habit.id, today)}
           />
         ))}
 
         <AdBanner />
       </ScrollView>
+
+      {/* Modale d'ajout */}
+      <Modal visible={modalVisible} transparent animationType="slide">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalContainer}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Nouvelle habitude</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ex: Boire 1L d'eau..."
+              placeholderTextColor={COLORS.textSecondary}
+              value={newHabitTitle}
+              onChangeText={setNewHabitTitle}
+              autoFocus
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity style={styles.cancelButton} onPress={() => setModalVisible(false)}>
+                <Text style={styles.cancelText}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleAddHabit}>
+                <LinearGradient colors={GRADIENTS.primary} style={styles.saveButton}>
+                  <Text style={styles.saveText}>Ajouter</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -62,5 +119,17 @@ const styles = StyleSheet.create({
   progressTotal: { color: COLORS.textSecondary, fontSize: 20 },
   progressBarBg: { height: 6, backgroundColor: COLORS.border, borderRadius: 3, marginTop: 16, overflow: 'hidden' },
   progressBarFill: { height: '100%', backgroundColor: COLORS.primary, borderRadius: 3 },
-  sectionTitle: { ...TYPOGRAPHY.subtitle, marginBottom: 16, fontWeight: '600' }
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  sectionTitle: { ...TYPOGRAPHY.subtitle, fontWeight: '600' },
+  addButton: { backgroundColor: COLORS.primary, width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  emptyText: { color: COLORS.textSecondary, textAlign: 'center', marginTop: 20 },
+  modalContainer: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.7)' },
+  modalContent: { backgroundColor: COLORS.surface, padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  modalTitle: { color: COLORS.textPrimary, fontSize: 20, fontWeight: '700', marginBottom: 16 },
+  input: { backgroundColor: COLORS.background, borderRadius: 12, padding: 16, color: COLORS.textPrimary, borderWidth: 1, borderColor: COLORS.border, marginBottom: 24 },
+  modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  cancelButton: { marginRight: 16 },
+  cancelText: { color: COLORS.textSecondary, fontSize: 16, fontWeight: '600' },
+  saveButton: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
+  saveText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
 });
