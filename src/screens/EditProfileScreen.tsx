@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, Image, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, Image, SafeAreaView, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useStore } from '../store/useStore';
 import { COLORS, GRADIENTS } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { supabase } from '../lib/supabase';
 
 export const EditProfileScreen = ({ navigation }: any) => {
   const { username, avatarUrl, lastUsernameChange, updateProfile } = useStore();
   const [newUsername, setNewUsername] = useState(username);
   const [newAvatar, setNewAvatar] = useState<string | null>(avatarUrl);
+  const [loading, setLoading] = useState(false);
 
   const canChangeName = () => {
     if (!lastUsernameChange) return true;
     const sevenDays = 7 * 24 * 60 * 60 * 1000;
-    return Date.now() - lastUsernameChange > sevenDays;
+    return Date.now() - new Date(lastUsernameChange).getTime() > sevenDays;
   };
 
   const pickImage = async () => {
@@ -29,13 +31,45 @@ export const EditProfileScreen = ({ navigation }: any) => {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (newUsername !== username && !canChangeName()) {
       Alert.alert("Erreur", "Vous ne pouvez changer de nom qu'une fois tous les 7 jours.");
       return;
     }
-    updateProfile(newUsername, newAvatar);
-    navigation.goBack();
+
+    setLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      let finalAvatarUrl = avatarUrl;
+
+      // Si l'image a changé, on l'upload
+      if (newAvatar && newAvatar !== avatarUrl) {
+        const response = await fetch(newAvatar);
+        const blob = await response.blob();
+        const arrayBuffer = await new Response(blob).arrayBuffer();
+        
+        const fileExt = newAvatar.split('.').pop();
+        const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('avatars')
+          .upload(fileName, arrayBuffer, { contentType: `image/${fileExt}` });
+
+        if (uploadError) throw uploadError;
+
+        const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName);
+        finalAvatarUrl = publicUrl;
+      }
+
+      await updateProfile(user.id, newUsername, finalAvatarUrl || '');
+      navigation.goBack();
+    } catch (error: any) {
+      Alert.alert("Erreur", error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,9 +104,9 @@ export const EditProfileScreen = ({ navigation }: any) => {
           <Text style={styles.warningText}>Modifiable dans 7 jours.</Text>
         )}
 
-        <TouchableOpacity onPress={handleSave}>
+        <TouchableOpacity onPress={handleSave} disabled={loading}>
           <LinearGradient colors={GRADIENTS.primary} style={styles.saveButton}>
-            <Text style={styles.saveButtonText}>Enregistrer</Text>
+            {loading ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveButtonText}>Enregistrer</Text>}
           </LinearGradient>
         </TouchableOpacity>
       </View>
