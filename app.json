@@ -9,11 +9,14 @@
     "ios": {
       "bundleIdentifier": "com.kolaashbel06.elanapp"
     },
+    "splash": {
+      "backgroundColor": "#0F1115"
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "plugins": [
+      "expo-splash-screen",
       "expo-secure-store",
-      "expo-notifications",
       [
         "react-native-google-mobile-ads",
         {
