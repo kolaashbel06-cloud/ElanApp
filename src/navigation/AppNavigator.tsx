@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
+import { Session } from '@supabase/supabase-js';
 
 import { LoginScreen } from '../screens/LoginScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -30,12 +31,19 @@ const MainTabs = () => (
   </Tab.Navigator>
 );
 
-export const AppNavigator = () => {
+export const AppNavigator = ({ session }: { session: Session | null }) => {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Login" component={LoginScreen} />
-      <Stack.Screen name="Main" component={MainTabs} />
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      {session && session.user ? (
+        // Si connecté
+        <>
+          <Stack.Screen name="Main" component={MainTabs} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+        </>
+      ) : (
+        // Si non connecté
+        <Stack.Screen name="Login" component={LoginScreen} />
+      )}
     </Stack.Navigator>
   );
 };
