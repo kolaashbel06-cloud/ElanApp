@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, SafeAreaView, Platform, TouchableOp
 import { useStore } from '../store/useStore';
 import { HabitCard } from '../components/HabitCard';
 import { AdBanner } from '../components/AdBanner';
+import { Toast } from '../components/Toast';
 import { COLORS, GRADIENTS, TYPOGRAPHY } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +15,10 @@ export const HomeScreen = ({ navigation }: any) => {
   const [newHabitTitle, setNewHabitTitle] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
   
+  // État pour le Toast
+  const [toastVisible, setToastVisible] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
   const today = new Date().toISOString().split('T')[0];
 
   useEffect(() => {
@@ -32,11 +37,21 @@ export const HomeScreen = ({ navigation }: any) => {
     setModalVisible(false);
   };
 
+  const handleToggle = (habitId: string, isCompleted: boolean) => {
+    toggleHabit(habitId, today);
+    if (!isCompleted) {
+      setToastMessage("Bien joué ! Continuez comme ça. ✨");
+      setToastVisible(true);
+    }
+  };
+
   const progress = habits.filter(h => h.completed_dates.includes(today)).length;
   const total = habits.length;
 
   return (
     <SafeAreaView style={styles.container}>
+      <Toast message={toastMessage} visible={toastVisible} onHide={() => setToastVisible(false)} />
+      
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View>
@@ -63,21 +78,20 @@ export const HomeScreen = ({ navigation }: any) => {
           </TouchableOpacity>
         </View>
         
-        {habits.length === 0 && <Text style={styles.emptyText}>Aucune habitude. Ajoutez-en une !</Text>}
+        {habits.length === 0 && <Text style={styles.emptyText}>Aucune habitude. Allez voir le catalogue !</Text>}
 
         {habits.map((habit) => (
           <HabitCard 
             key={habit.id} 
             title={habit.title} 
             isCompleted={habit.completed_dates.includes(today)}
-            onToggle={() => toggleHabit(habit.id, today)}
+            onToggle={() => handleToggle(habit.id, habit.completed_dates.includes(today))}
           />
         ))}
 
         <AdBanner />
       </ScrollView>
 
-      {/* Modale d'ajout */}
       <Modal visible={modalVisible} transparent animationType="slide">
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalContainer}>
           <View style={styles.modalContent}>
@@ -106,7 +120,7 @@ export const HomeScreen = ({ navigation }: any) => {
     </SafeAreaView>
   );
 };
-
+// ... (Les styles restent les mêmes que la version précédente, je les omet pour la lisibilité mais tu dois les garder)
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   content: { padding: 24, paddingTop: Platform.OS === 'android' ? 50 : 0 },
