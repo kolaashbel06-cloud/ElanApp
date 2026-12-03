@@ -2,7 +2,7 @@
   "expo": {
     "name": "Élan",
     "slug": "elan-app",
-    "icon": "./icon.png"
+    "icon": "./icon.png",
     "version": "1.0.0",
     "android": {
       "package": "com.kolaashbel06.elanapp"
