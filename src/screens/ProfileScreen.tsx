@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView, Image, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, Image, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { useStore } from '../store/useStore';
 import { COLORS, TYPOGRAPHY } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,17 @@ import { supabase } from '../lib/supabase';
 
 export const ProfileScreen = ({ navigation }: any) => {
   const { username, avatarUrl, reset } = useStore();
+
+  const confirmLogout = () => {
+    Alert.alert(
+      "Déconnexion",
+      "Voulez-vous vraiment vous déconnecter ? Vos routines sont sauvegardées.",
+      [
+        { text: "Annuler", style: "cancel" },
+        { text: "Se déconnecter", style: "destructive", onPress: handleLogout }
+      ]
+    );
+  };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -41,7 +52,7 @@ export const ProfileScreen = ({ navigation }: any) => {
             <Text style={styles.settingText}>Notifications</Text>
             <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.settingItem, { borderBottomWidth: 0 }]} onPress={handleLogout}>
+          <TouchableOpacity style={[styles.settingItem, { borderBottomWidth: 0 }]} onPress={confirmLogout}>
             <Text style={[styles.settingText, { color: COLORS.primary }]}>Se déconnecter</Text>
           </TouchableOpacity>
         </View>
