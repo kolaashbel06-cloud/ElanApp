@@ -4,6 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADIENTS } from '../theme';
 import { supabase } from '../lib/supabase';
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
+
+WebBrowser.maybeCompleteAuthSession();
 
 export const LoginScreen = () => {
   const [email, setEmail] = useState('');
@@ -21,10 +25,29 @@ export const LoginScreen = () => {
       ? await supabase.auth.signInWithPassword({ email, password })
       : await supabase.auth.signUp({ email, password });
 
-    if (error) {
-      Alert.alert("Erreur", error.message);
-    }
+    if (error) Alert.alert("Erreur", error.message);
     setLoading(false);
+  };
+
+  const handleOAuth = async (provider: 'google' | 'discord') => {
+    try {
+      const redirectUrl = AuthSession.makeRedirectUri({ scheme: 'elanapp' });
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: redirectUrl }
+      });
+      if (error) throw error;
+      if (data?.url) {
+        const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
+        if (result.type === 'success') {
+          const { url } = result;
+          // Extraction des tokens depuis l'URL (géré par Supabase JS normalement)
+          await supabase.auth.getSessionFromUrl({ url });
+        }
+      }
+    } catch (err: any) {
+      Alert.alert("Erreur", err.message || "La connexion via ce réseau n'est pas encore configurée.");
+    }
   };
 
   return (
@@ -65,9 +88,23 @@ export const LoginScreen = () => {
                 <Text style={styles.buttonText}>
                   {loading ? 'Chargement...' : (isLogin ? 'Se connecter' : "S'inscrire")}
                 </Text>
-                {!loading && <Ionicons name="arrow-forward" size={20} color="#FFF" style={{ marginLeft: 8 }} />}
               </LinearGradient>
             </TouchableOpacity>
+
+            <View style={styles.dividerContainer}>
+              <View style={styles.divider} />
+              <Text style={styles.dividerText}>OU</Text>
+              <View style={styles.divider} />
+            </View>
+
+            <View style={styles.oauthRow}>
+              <TouchableOpacity style={styles.oauthButton} onPress={() => handleOAuth('google')}>
+                <Ionicons name="logo-google" size={24} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.oauthButton} onPress={() => handleOAuth('discord')}>
+                <Ionicons name="logo-discord" size={24} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity onPress={() => setIsLogin(!isLogin)} style={styles.switchButton}>
               <Text style={styles.switchText}>
@@ -101,6 +138,11 @@ const styles = StyleSheet.create({
   input: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 18, color: COLORS.textPrimary, borderWidth: 1, borderColor: COLORS.border, marginBottom: 12 },
   primaryButton: { flexDirection: 'row', height: 56, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
   buttonText: { color: '#FFF', fontSize: 16, fontWeight: '700' },
+  dividerContainer: { flexDirection: 'row', alignItems: 'center', marginVertical: 20 },
+  divider: { flex: 1, height: 1, backgroundColor: COLORS.border },
+  dividerText: { color: COLORS.textSecondary, paddingHorizontal: 10, fontSize: 12 },
+  oauthRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
+  oauthButton: { flex: 1, height: 56, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.surface, marginHorizontal: 5 },
   switchButton: { alignItems: 'center', marginTop: 16 },
   switchText: { color: COLORS.primary, fontSize: 14, fontWeight: '600' },
   legalText: { textAlign: 'center', fontSize: 11, color: COLORS.textSecondary, lineHeight: 16, paddingHorizontal: 10, marginTop: 24 },
