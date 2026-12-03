@@ -3,6 +3,12 @@
     "name": "Élan",
     "slug": "elan-app",
     "version": "1.0.0",
+    "android": {
+      "package": "com.kolaashbel06.elanapp"
+    },
+    "ios": {
+      "bundleIdentifier": "com.kolaashbel06.elanapp"
+    },
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "plugins": [
